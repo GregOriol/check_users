@@ -1,0 +1,6 @@
+ 11:10:34 up 191 days, 20:32,  4 users,  load average: 0.86, 0.95, 0.80
+USER     TTY      FROM                     LOGIN@   IDLE   JCPU   PCPU  WHAT
+nagios            2001:41d0:8:1631::1      11:17    1:21m  0.00s  0.01s sshd: nagios [priv]
+root              2a01:cb00:38a:e100::12   10:58    1:21m  0.00s  0.94s sshd: root@pts/0
+bob      pts/1    192.168.1.20             10:58    1:21m  0.00s  0.94s sshd: bob@pts/1
+bob      tty1     -                        09:12    2:01m  0.00s  0.10s -bash

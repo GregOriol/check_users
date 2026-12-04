@@ -29,3 +29,4 @@ define service {
 
 ## Checks performed
 Returns the number of logged in users and their names
+For users not in `--ok`, also reports whether they are local or their remote address

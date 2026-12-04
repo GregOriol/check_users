@@ -35,7 +35,8 @@ try {
 		$output = file($result->options['test']);
 		$return = 0;
 	} else {
-		exec('w', $output, $return);
+		// Widens FROM column on Linux procps, which truncates remote addresses to 16 chars
+		exec('PROCPS_FROMLEN=64 w', $output, $return);
 	}
 
 	if ($return !== 0) {
@@ -94,7 +95,7 @@ try {
 					if ($regex !== '') {
 						$regex .= '[ ]+';
 					}
-					$regex .= '(\w+| )';
+					$regex .= '([\w\/]+| )';
 					$regexMatches[$column] = $j;
 				}
 				elseif ($column === 'FROM') {
@@ -212,7 +213,36 @@ try {
 			$output .= ' of '.$actualUsersCount.'';
 		}
 		if ($actualUsersCount > 0) {
-			$output .= ' ('.implode(', ', $actualUsers).')';
+			$descriptions = [];
+			foreach ($actualUsers as $user) {
+				if (!in_array($user, $warningUsers)) {
+					$descriptions[] = $user;
+					continue;
+				}
+
+				$remotes = [];
+				$local = false;
+				foreach ($users[$user]['from'] as $from) {
+					$from = trim($from);
+					if ($from === '' || $from === '-' || $from[0] === ':') {
+						$local = true;
+					} else {
+						$remotes[] = $from;
+					}
+				}
+
+				$description = $user;
+				if (!empty($remotes)) {
+					$description .= ' from '.implode(', ', $remotes);
+					if ($local) {
+						$description .= ' + local';
+					}
+				} elseif ($local) {
+					$description .= ' local';
+				}
+				$descriptions[] = $description;
+			}
+			$output .= ' ('.implode(', ', $descriptions).')';
 		}
 	}
 
