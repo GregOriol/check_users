@@ -26,9 +26,36 @@ $parser->addOption('test', array(
 try {
 	$result = $parser->parse();
 
+	// Per user: 'any' allows every session, 'local' local sessions, 'from' the listed remote addresses
 	$ok = [];
 	if ($result->options['ok'] !== null) {
-		$ok = explode(',', $result->options['ok']);
+		foreach (explode(',', $result->options['ok']) as $entry) {
+			// Quotes may come through when nested in check_by_ssh commands
+			$entry = trim($entry, " \t\"'");
+			if ($entry === '') {
+				continue;
+			}
+			if (!preg_match('/^(\S+)(?:\s+(local|from\s+(\S+)))?$/', $entry, $matches)) {
+				echo 'Invalid --ok entry: "'.$entry.'"'."\n";
+				exit(NAGIOS_UNKNOWN);
+			}
+
+			$user = $matches[1];
+			if (!array_key_exists($user, $ok)) {
+				$ok[$user] = [
+					'any' => false,
+					'local' => false,
+					'from' => [],
+				];
+			}
+			if (!isset($matches[2])) {
+				$ok[$user]['any'] = true;
+			} elseif ($matches[2] === 'local') {
+				$ok[$user]['local'] = true;
+			} else {
+				$ok[$user]['from'][] = $matches[3];
+			}
+		}
 	}
 
 	if ($result->options['test'] !== null) {
@@ -195,11 +222,35 @@ try {
 	$actualUsersCount = count($actualUsers);
 	// var_dump($actualUsers);
 
-	// var_dump($ok);
-	$warningUsers = array_values(array_filter($actualUsers, function ($item) use ($ok) { return !in_array($item, $ok); }));
-	sort($warningUsers);
-	// var_dump($warningUsers);
-	$warningUsersCount = count($warningUsers);
+	// Unexpected sessions per user, users with none being ok
+	$unexpected = [];
+	foreach ($actualUsers as $user) {
+		$rules = array_key_exists($user, $ok) ? $ok[$user] : null;
+		if ($rules !== null && $rules['any']) {
+			continue;
+		}
+
+		$remotes = [];
+		$local = false;
+		foreach ($users[$user]['from'] as $from) {
+			$from = trim($from);
+			if ($from === '' || $from === '-' || $from[0] === ':') {
+				if ($rules === null || !$rules['local']) {
+					$local = true;
+				}
+			} elseif ($rules === null || !in_array($from, $rules['from'])) {
+				$remotes[] = $from;
+			}
+		}
+
+		if ($local || !empty($remotes)) {
+			$unexpected[$user] = [
+				'local' => $local,
+				'remotes' => $remotes,
+			];
+		}
+	}
+	$warningUsersCount = count($unexpected);
 
 	if ($warningUsersCount === 0) {
 		$output .= 'USERS OK - '.$actualUsersCount.'';
@@ -215,21 +266,13 @@ try {
 		if ($actualUsersCount > 0) {
 			$descriptions = [];
 			foreach ($actualUsers as $user) {
-				if (!in_array($user, $warningUsers)) {
+				if (!array_key_exists($user, $unexpected)) {
 					$descriptions[] = $user;
 					continue;
 				}
 
-				$remotes = [];
-				$local = false;
-				foreach ($users[$user]['from'] as $from) {
-					$from = trim($from);
-					if ($from === '' || $from === '-' || $from[0] === ':') {
-						$local = true;
-					} else {
-						$remotes[] = $from;
-					}
-				}
+				$remotes = $unexpected[$user]['remotes'];
+				$local = $unexpected[$user]['local'];
 
 				$description = $user;
 				if (!empty($remotes)) {

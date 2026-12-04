@@ -27,6 +27,11 @@ define service {
 }
 ```
 
+`--ok` entries can be restricted to local sessions or a remote address, as shown by `w`:
+```
+--ok 'cacti,nagios from 1.2.3.4,nagios from 5.6.7.8,bob local'
+```
+
 ## Checks performed
 Returns the number of logged in users and their names
-For users not in `--ok`, also reports whether they are local or their remote address
+For sessions not allowed by `--ok`, also reports whether they are local or their remote address
